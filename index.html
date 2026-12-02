@@ -134,6 +134,11 @@ details.help .body{background:var(--paper);border-radius:7px;padding:8px 10px}
 .clr-x:hover{background:#dcd8d4;color:#111}
 .mplan{border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff;overflow:auto}
 .mplan svg{max-height:340px}
+.mthumb{cursor:zoom-in;margin-top:6px;max-width:420px}
+.mthumb .mplan svg{max-height:170px}
+.mthumb:hover .mplan{border-color:var(--accent,#4f8ef7)}
+#plan-modal .modal-box{max-width:min(1200px,96vw);max-height:92vh;overflow:auto}
+#plan-modal .mplan svg{max-height:78vh}
 .bld-head{display:flex;align-items:center;gap:10px}
 .bld-head .tag{background:var(--brand-soft);color:var(--brand);font-weight:700;border-radius:6px;padding:2px 9px;font-size:13px;white-space:nowrap}
 .sub{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:10px}
@@ -243,7 +248,7 @@ table.cmp td:first-child{width:28px}
     <img class="logo" src="assets/tiktin-logo.png" alt="טיקטין תכנון חשמל">
     <div class="ttl"><h1>הכנה אוטומטית של הנחיות חשמל לפרויקט מגורים ועירוב שימושים</h1><p>הנחיות ראשוניות לאדריכל · טופס לכל מגרש</p></div>
     <span class="zoombox" role="group" aria-label="גודל הטופס"><span class="zlbl">גודל טופס</span><button type="button" class="btn" id="z-out" title="הקטנת הטופס">−</button><span class="zv-wrap"><input type="number" id="z-val" min="50" max="300" step="5" inputmode="numeric" title="גודל הטופס באחוזים – אפשר להקליד ערך. שדה ריק = גודל אוטומטי" aria-label="גודל הטופס באחוזים"><span>%</span></span><button type="button" class="btn" id="z-in" title="הגדלת הטופס">+</button><button type="button" class="btn" id="z-save" title="שמירת הגודל הנוכחי – יישאר בפעם הבאה שתפתח את הטופס במחשב ובדפדפן הזה">שמירת גודל</button></span>
-    <span class="ver">גרסה V28 · 2.12.2026</span>
+    <span class="ver">גרסה V29 · 2.12.2026</span>
   </header>
   <div class="toolbar">
     <div class="tgrp">
@@ -351,6 +356,10 @@ table.cmp td:first-child{width:28px}
   </div>
 </div>
 <div class="toast" id="toast" hidden><div></div></div>
+<div class="modal" id="plan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pm-title">
+  <div class="modal-box"><h3 id="pm-title">תוכנית העמדה</h3><div class="mplan" id="pm-body"></div>
+    <div class="modal-actions" style="margin-top:10px"><button type="button" class="btn" id="pm-close">סגירה</button></div></div>
+</div>
 <div class="modal" id="ask-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ask-title">
   <div class="modal-box"><h3 id="ask-title">חיבור ציבורי מרתף משותף</h3><p id="ask-text"></p>
     <div class="modal-actions"><button type="button" class="btn primary" id="ask-yes">כן, להעביר</button><button type="button" class="btn" id="ask-no">ביטול</button></div></div>
@@ -625,14 +634,19 @@ function renderBuildings(){
           ${c?`<div class="msg ok">גודל החדר לפי אפליקציית תכנון חדר המונים: ${fmt(c.L/100)} × ${fmt(c.W/100)} מ' · ${esc(c.sg.msg)} · ${c.r.n12} ארונות 12${c.r.n6?" + ארון 6":""}</div>`:`<div class="msg info">יש להזין יח"ד כדי לחשב את החדר.</div>`}
           <div class="grid"><label class="f">אורך אחר לחדר (ס"מ)<input type="number" min="0" id="b${i}-rl" data-k="${p}.roomLen" value="${esc(b.roomLen||"")}" placeholder="${c?c.L:""}"></label>
             <label class="f">רוחב אחר לחדר (ס"מ)<input type="number" min="0" id="b${i}-rw" data-k="${p}.roomWid" value="${esc(b.roomWid||"")}" placeholder="${c?c.W:""}"></label></div>
-          <div class="fieldset"><span class="lbl">תוכנית העמדה בחדר במסמך</span>${seg(`mp${i}`,`${p}.mplan`,[{v:"false",t:"לא לצרף"},{v:"true",t:"לצרף"}],!!b.mplan)}</div>
-          ${c?`<details class="help"><summary>תוכנית העמדה בחדר</summary><div class="body mplan">${mrPlanSVG(c,num(b.roomLen),num(b.roomWid))}</div></details>`:""}`})():`<div class="msg info">נישת מונים בגרעין הבניין, במרתף העליון.</div>`}
+          <div class="fieldset"><span class="lbl">תוכנית העמדה בחדר במסמך</span>${seg(`mp${i}`,`${p}.mplan`,[{v:"false",t:"לא לצרף"},{v:"true",t:"לצרף"}],planOn(b))}</div>
+          ${c?planThumb(c,b,i,"תוכנית העמדה בחדר המונים"):""}`})():`<div class="msg info">נישת מונים בגרעין הבניין, במרתף העליון.</div>`}
           ${meterMsg}
           ${help(`גודל החדר מחושב כמו באפליקציית "תיכנון חדר מונים של חברת חשמל בבניני מגורים": פילר ראשי לפי גובה הבניין ומספר הדירות, ארונות 12 ו-6 מונים, חיבור ציבורי לפי גובה הבניין (עד 29 מ' – 3X40 עד 3X100 לפי המעליות: עד 3 דירות בקומה 3X40, 4 ומעלה 3X63, ניתן לשנות; 29–42 מ' – 3X200, מעל 42 מ' – 3X400), מרווחים 15 ס"מ, רזרבה 10 ס"מ, 65 ס"מ מול דלת ארון פתוחה ומילוט 65 ס"מ ליד דלת 90.<br>ברירת המחדל: עד 29 מ' – ארונות בצד אחד; מעל 29 מ' – שני צדדים (320 ס"מ). המונה הציבורי נכנס למקום פנוי בארון הדירות האחרון; אם אין מקום – ארון 6 מונים, ומוני המסחר עד 3X100 נכנסים לאותו ארון. אחרת – ארון נפרד למסחר.<br>מסחר – גודל החיבור מוצע לפי 0.6 אמפר למ"ר משטח המסחר (אפשר לשנות ולהוסיף חיבורים): חיבורים עד 3X100 בארונות מונים, חיבורים גדולים יותר – ארון מדידה ומפסק ראשי לכל חיבור.<br>אפשר להזין אורך ורוחב אחרים לחדר; הם יופיעו במסמך במקום החישוב.`)}`
         :`${(()=>{const A=iecRiserC(b,"95"),B=iecRiserC(b,"240"),c=iecCableType(b),R=c==="240"?B:A;return `<div class="fieldset"><span class="lbl">כבלי חח"י בקומות – כמו באפליקציית חישוב הפיר</span>${seg(`ic${i}`,`${p}.iecCable`,[{v:"95",t:`כבל 95 – ${A.width} ס"מ`},{v:"240",t:`כבל 240 – ${B.width} ס"מ`}],c)}
-          <div class="msg ok">רוחב נישת כבלי חח"י: ${R.width} ס"מ – ${R.net} כבלי ${R.c} + ${R.spare} ספר${R.byFloors?` · ${R.floors.length} קומות מגורים, ${fmt(R.floors.reduce((x,y)=>x+y,0))} דירות`:""}${!b.iecCable?" · נבחר אוטומטית הכבל עם הנישה הצרה יותר":""}</div>
+          <div class="msg ok">רוחב נישת כבלי חח"י: ${R.width} ס"מ – ${R.net} כבלי ${R.c} + ${R.spare} ספר${R.byFloors?` · ${R.floors.length} קומות מגורים, ${fmt(R.floors.reduce((x,y)=>x+y,0))} דירות`:""}${!b.iecCable?" · ברירת מחדל: כבל 95":""}</div>
           <div class="muted">ארון מונים קומתי: ${R.big?`ארון 12 מונים בקומות עם 7 עד 12 דירות${R.small?`, ארון 6 מונים בקומות עם עד 6 דירות`:""}`:"ארון 6 מונים (עד 6 דירות בקומה)"}.</div></div>
-          ${baseField(i)}`})()}
+          ${baseField(i)}
+          ${(()=>{const c=prCalc(b);if(!c)return `<div class="msg info">יש להזין יח"ד כדי לחשב את חדר הפילרים.</div>`;const rl=num(b.roomLen),rw=num(b.roomWid);return `<div class="msg ok">חדר הפילרים: ${fmt(Math.max(rl||0,c.L)/100)} × ${fmt((rw||c.W)/100)} מ' · ${esc(c.sg.msg)}</div>
+          <div class="grid"><label class="f">אורך אחר לחדר הפילרים (ס"מ)<input type="number" min="0" id="b${i}-rl" data-k="${p}.roomLen" value="${esc(b.roomLen||"")}" placeholder="${c.L}"></label>
+            <label class="f">רוחב אחר לחדר הפילרים (ס"מ)<input type="number" min="0" id="b${i}-rw" data-k="${p}.roomWid" value="${esc(b.roomWid||"")}" placeholder="${c.W}"></label></div>
+          <div class="fieldset"><span class="lbl">תוכנית העמדה בחדר הפילרים במסמך</span>${seg(`mp${i}`,`${p}.mplan`,[{v:"false",t:"לא לצרף"},{v:"true",t:"לצרף"}],planOn(b))}</div>
+          ${planThumb(Object.assign({},c,{r:Object.assign({},c.r,{L:c.L})}),b,i,"תוכנית העמדה בחדר הפילרים")}`})()}`})()}
           <div class="fieldset"><span class="lbl">רמת גמר</span>${seg(`lux${i}`,`${p}.lux`,[{v:"false",t:"בניין רגיל (עומק ארון 45)"},{v:"true",t:"בניין יוקרה (עומק 60)"}],!!b.lux)}</div>
           <div class="msg info">נישת כבלי חח"י, ארון מונים קומתי וחדר פילרים – לפי יח"ד, קומות ודירות בקומה (ניתן לשנות ב"מידות הפריטים").</div>`}
       </div>
@@ -772,20 +786,25 @@ function mrBuild(p,oneSide){
   let cn=0;[...best.A.items,...best.B.items].filter(it=>it.comm).forEach(it=>{no++;it.no=no;const n=it.k==="c12"?Math.min(12,it.meters):it.meters;it.apts=n>1?`מסחר ${cn+1}–${cn+n}`:`מסחר ${cn+1}`;cn+=n});
   return best}
 // room for one building: length / width / layout, as the meter-room app calculates it
-function mrCalc(b,sd){
+function mrCalc(b,sd,pr){
   const u=Math.max(0,Math.floor(num(b.units)||0));if(!u)return null;
-  const one=(sd||mSides(b))==="one";const sg=mrSuggest(u,b.cat);const pubSz=pubSize(b),pa=mrAmps(pubSz);
+  const one=pr?false:(sd||mSides(b))==="one";const sg=pr?prSuggest(u):mrSuggest(u,b.cat);const pubSz=pubSize(b),pa=mrAmps(pubSz);
   const extras=[];let pubSlot=0;if(pa<=100)pubSlot=1;else extras.push({pair:true,gt:pa>315,amps:pa,label:"ציבורי בניין"});
   const bi=S.buildings.indexOf(b);if(bi>=0&&S.parking.baseBld===bi){const ba=mrAmps(S.parking.baseSize||"3X400");if(ba<=100)pubSlot++;else extras.push({pair:true,gt:ba>315,amps:ba,label:S.parking.evSep?"חניון":"מרתף"});
     if(S.parking.evSep){const ea=mrAmps(S.parking.evSize||"3X400");if(ea<=100)pubSlot++;else extras.push({pair:true,gt:ea>315,amps:ea,label:"טעינת רכבים"})}}
   // מונה ציבורי בארון 6 שנפתח רק בשבילו (למשל 12 / 24 דירות) – מוני המסחר עד 3X100 נכנסים לאותו ארון
-  const mt=u+pubSlot,rem=mt%12;let comShare=0;if(pubSlot&&rem>=1&&rem<=6&&rem<=pubSlot)comShare=Math.min(comSmall(b),6-rem);
+  const mt=(pr?0:u)+pubSlot,rem=mt%12;let comShare=0;if(pubSlot&&rem>=1&&rem<=6&&rem<=pubSlot)comShare=Math.min(comSmall(b),6-rem);
   extras.push(...comExtras(b,comShare));
   let width=one?(high(b)?200:180):320;
-  const p={units:u,width,extras,pubSlot,comShare,f1000:sg.f1000,f2:sg.f2,f0:sg.f0,gap:MR.GAP,reserve:MR.RES};
+  const p={units:pr?0:u,width,extras,pubSlot,comShare,f1000:sg.f1000,f2:sg.f2,f0:sg.f0,gap:MR.GAP,reserve:MR.RES};
   let r=mrBuild(p,one);
   if(one){const reach=Math.max(...r.A.items.map(mrReach),0);const need=Math.ceil((reach+MR.CLR)/10)*10;if(need>width){width=need;p.width=width;r=mrBuild(p,true)}}
   return{L:r.L,W:width,r,one,sg,pub:pubSz,comShare}}
+// חדר פילרים בבניין עם מונים בקומות: פילר 1000 לכל 100 דירות (לפחות אחד), מונה ציבורי, מסחר וחניון; רוחב 320, אורך לפחות 450 (550 מעל 100 יח"ד)
+function prSuggest(u){const n=Math.max(1,Math.ceil(u/100));return{f1000:n,f2:0,f0:0,msg:`חדר פילרים – פילר 1000 לכל 100 דירות (${n})`}}
+function prCalc(b){if(b.meters==="down")return null;const c=mrCalc(b,"two",true);if(!c)return null;const u=num(b.units)||0;c.L=Math.max(c.L,u>100?550:450);return c}
+function planOn(b){return b.mplan!==false}
+function planThumb(c,b,i,t){return `<div class="mthumb" data-zoomplan="${i}" title="לחיצה להגדלה" role="button" tabindex="0"><div class="mplan">${mrPlanSVG(c,num(b.roomLen),num(b.roomWid))}</div><div class="muted">${t} – לחיצה להגדלה</div></div>`}
 function mrPlanSVG(c,roomL,roomW){
   const r=c.r,width=roomW||c.W,L=Math.max(roomL||0,r.L,100);const sc=1000/L,T=MR.WALL*sc,pad=46+T,Wpx=L*sc,Hpx=width*sc,vw=Wpx+pad*2,vh=Hpx+pad*2+10;
   const dw=MR.DOOR*sc;const ink="#222",mut="#666";
@@ -956,7 +975,7 @@ function iecRiserC(b,c){const K=IEC_CB[c];const F=iecFloors(b);const P=9,gf=Math
   const tot=net+K.spare;const raw=Math.max(tot===1?40:tot===2?60:0,tot*K.D+Math.max(tot-1,0)*K.sp+2*K.wall+K.bend/2);
   const big=F.list.filter(n=>n>6).length,small=F.list.length-big;
   return {c,...K,byFloors:F.byFloors,floors:F.list,big,small,net,tot,raw,width:Math.max(60,Math.ceil(raw/5-1e-9)*5)}}
-function iecCableType(b){const v=String(b.iecCable||"");if(v==="95"||v==="240")return v;return iecRiserC(b,"240").width<iecRiserC(b,"95").width?"240":"95"}
+function iecCableType(b){const v=String(b.iecCable||"");if(v==="95"||v==="240")return v;return "95"}
 function iecRiser(b){return iecRiserC(b,iecCableType(b))}
 function buildingItems(b,i,raw){
   const u=num(b.units)||0, hi=high(b), tower=b.cat==="high", down=b.meters==="down";
@@ -1013,7 +1032,7 @@ function buildingItems(b,i,raw){
     else{{const nc=nicheCabs(b);const cab=[nc.n12?(nc.n12>1?`${nc.n12} ארונות 12 מונים`:"ארון 12 מונים"):"",nc.n6?(nc.n6>1?`${nc.n6} ארונות 6 מונים`:"ארון 6 מונים"):""].filter(Boolean).join(" ו");
       push(U,{key:"mniche",name:`נישת מוני חח"י ל-${fmt(nc.meters)} מונים`,w:nc.w,bk:nc.bk,d:50,h:240,note:`${nc.bk?"נישה נפרדת לכל ארון עם קיר הפרדה 10 ס\"מ ביניהן":`הנישה ל${/^\d/.test(cab)?"-":""}${cab}`} (כולל המונה הציבורי של הבניין${comSmall(b)?` והמונים ${smLabel(b)}`:""}). באזור לובי הבניין, 1.4 מ' פנוי מול הנישה, קרוב לפיר הכבלים מהדירות.`})}
       push(U,{key:"mainp",name:"לוח חשמל ראשי בניין",w:100,d:50})}
-  }else push(U,{key:"proom",name:"חדר פילרים של חח\"י",room:true,w:320,l:u>100?550:450,note:(S.parking.has&&S.parking.baseBld===i?(S.parking.evSep?`החדר כולל גם ארון מדידה ומפסק ראשי לחיבור החניון ${S.parking.baseSize||"3X400"} וארון מדידה ומפסק ראשי לחיבור טעינת הרכבים ${S.parking.evSize||"3X400"}. `:`החדר כולל גם ארון מדידה ומפסק ראשי לחיבור הציבורי המשותף של המרתף ${S.parking.baseSize||"3X400"}. `):"")+"רצפה כפולה 80 ס\"מ, מתחת לפיר חח\"י. דלת אש 30/90 נפתחת החוצה עם מנעול כפול חח\"י + דיירים."});
+  }else{const pc=prCalc(b);push(U,{key:"proom",name:"חדר פילרים של חח\"י",room:true,w:num(b.roomWid)||320,l:num(b.roomLen)||(pc?pc.L:(u>100?550:450)),note:(pc?`החדר כולל: ${[pc.sg.f1000>1?pc.sg.f1000+" פילרי 1000 לכבלי חח\"י העולים לקומות":"פילר 1000 לכבלי חח\"י העולים לקומות",mrAmps(pc.pub)<=100?`ארון מונים לחיבור הציבורי של הבניין ${pc.pub}`:`ארון מדידה ומפסק ראשי לחיבור הציבורי ${pc.pub}`,S.parking.has&&S.parking.baseBld===i?(S.parking.evSep?`ארון מדידה ומפסק ראשי לחיבור החניון ${S.parking.baseSize||"3X400"}, ארון מדידה ומפסק ראשי לחיבור טעינת הרכבים ${S.parking.evSize||"3X400"}`:`ארון מדידה ומפסק ראשי לחיבור הציבורי המשותף של המרתף ${S.parking.baseSize||"3X400"}`):"",comSmall(b)?`ארון מונים ${smLabel(b)}`:"",...comExtras(b,0).filter(e=>e.pair).map(e=>`ארון מדידה ומפסק ראשי ל${e.label}`)].filter(Boolean).join(", ")}. `:"")+"רצפה כפולה 80 ס\"מ, מתחת לפיר חח\"י. דלת אש 30/90 נפתחת החוצה עם מנעול כפול חח\"י + דיירים."})}
   push(U,{key:"bzq",name:"נישה לארון בזק ראשי",w:u<=60?100:120,d:40});
   push(U,{key:"hot",name:"נישה לארון הוט",w:60,d:40});
   push(U,{key:"fib",name:"נישה לארון סיבים אופטיים",w:120,d:40});
@@ -1077,9 +1096,9 @@ function buildDoc(){
   // buildings (grouped by structure when defined)
   const bTitle=(b,i)=>`הנחיות ל${fl(b,i)}${b.units?` – ${fmt(num(b.units))} יח"ד`:""}, ${b.meters==="down"?"מונים במרתף":"מונים בקומות"}`;
   const bBody=(b,i,sec,hL)=>{const it=buildingItems(b,i);push("p",{text:catLong(b.cat)+"."});
-    const plan=isRoom(b)&&b.mplan?(()=>{const c=mrCalc(b);return c?{svg:mrPlanSVG(c,num(b.roomLen),num(b.roomWid)),cap:`הצעה לחדר ריכוז מונים – מידות והעמדה (${fl(b,i)})`}:null})():null;
+    const plan=planOn(b)&&(isRoom(b)||b.meters!=="down")?(()=>{const pr=!isRoom(b);const c=pr?prCalc(b):mrCalc(b);if(!c)return null;const cc=pr?Object.assign({},c,{r:Object.assign({},c.r,{L:c.L})}):c;return {svg:mrPlanSVG(cc,num(b.roomLen),num(b.roomWid)),cap:`${pr?"הצעה לחדר פילרים":"הצעה לחדר ריכוז מונים"} – מידות והעמדה (${fl(b,i)})`}})():null;
     let s=1;const lvl=(title,arr)=>{if(!arr.length)return;push(hL,{text:`${sec}.${s}. ${title}`});const base={prefix:`${sec}.${s}`,bld:(useGroups&&b.struct?grpLabel(b.struct)+" · ":"")+bldLabel(bn(b,i)),level:title};
-      const k=plan?arr.findIndex(it=>it.key==="mroom"):-1;
+      const k=plan?arr.findIndex(it=>it.key==="mroom"||it.key==="proom"):-1;
       if(k<0)push("items",{...base,items:arr});else{push("items",{...base,items:arr.slice(0,k+1)});push("svg",plan);if(arr.length>k+1)push("items",{...base,items:arr.slice(k+1),start:k+1})}
       s++};
     lvl("קומת קרקע",it.ground);lvl("קומה טיפוסית",it.typical);
@@ -1420,6 +1439,9 @@ document.addEventListener("click",async e=>{const t=e.target.closest?.("[data-ov
     save();refreshOv();renderDoc();toast("השורה נוספה לפרויקט זה");return}
 });
 document.addEventListener("click",e=>{const r=e.target.closest?.("[data-ovreset]");if(!r)return;const id=r.dataset.ovreset;if(id==="P")S.parking.ov={};else S.buildings[+id].ov={};save();refreshOv();renderDoc();toast("המידות הוחזרו לברירת המחדל")});
+function openPlan(el){const M=$("#plan-modal");$("#pm-body").innerHTML=el.querySelector(".mplan").innerHTML;$("#pm-title").textContent=el.querySelector(".muted").textContent.replace(/ – לחיצה להגדלה$/,"");M.hidden=false;$("#pm-close").focus()}
+document.addEventListener("click",e=>{const t=e.target.closest?.("[data-zoomplan]");if(t){openPlan(t);return}const M=$("#plan-modal");if(!M.hidden&&(e.target===M||e.target.id==="pm-close"))M.hidden=true});
+document.addEventListener("keydown",e=>{const M=$("#plan-modal");if(e.key==="Escape"&&M&&!M.hidden){M.hidden=true;return}const t=e.target.closest?.("[data-zoomplan]");if(t&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPlan(t)}});
 function askConfirm(text,title,yes){return new Promise(res=>{const M=$("#ask-modal");$("#ask-text").textContent=text;$("#ask-title").textContent=title||"חיבור ציבורי מרתף משותף";$("#ask-yes").textContent=yes||"כן, להעביר";M.hidden=false;$("#ask-yes").focus();
   const done=v=>{M.hidden=true;$("#ask-yes").onclick=$("#ask-no").onclick=null;M.onclick=null;res(v)};$("#ask-yes").onclick=()=>done(true);$("#ask-no").onclick=()=>done(false);M.onclick=e=>{if(e.target===M)done(false)}})}
 document.addEventListener("change",async e=>{const el=e.target;
