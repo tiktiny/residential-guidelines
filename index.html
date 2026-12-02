@@ -243,7 +243,7 @@ table.cmp td:first-child{width:28px}
     <img class="logo" src="assets/tiktin-logo.png" alt="טיקטין תכנון חשמל">
     <div class="ttl"><h1>הכנה אוטומטית של הנחיות חשמל לפרויקט מגורים ועירוב שימושים</h1><p>הנחיות ראשוניות לאדריכל · טופס לכל מגרש</p></div>
     <span class="zoombox" role="group" aria-label="גודל הטופס"><span class="zlbl">גודל טופס</span><button type="button" class="btn" id="z-out" title="הקטנת הטופס">−</button><span class="zv-wrap"><input type="number" id="z-val" min="50" max="300" step="5" inputmode="numeric" title="גודל הטופס באחוזים – אפשר להקליד ערך. שדה ריק = גודל אוטומטי" aria-label="גודל הטופס באחוזים"><span>%</span></span><button type="button" class="btn" id="z-in" title="הגדלת הטופס">+</button><button type="button" class="btn" id="z-save" title="שמירת הגודל הנוכחי – יישאר בפעם הבאה שתפתח את הטופס במחשב ובדפדפן הזה">שמירת גודל</button></span>
-    <span class="ver">גרסה V27 · 24.11.2026</span>
+    <span class="ver">גרסה V28 · 2.12.2026</span>
   </header>
   <div class="toolbar">
     <div class="tgrp">
@@ -619,9 +619,9 @@ function renderBuildings(){
         <div class="grid"><label class="f">חיבור ציבורי בניין<select id="b${i}-pubsz" data-k="${p}.pubSize"><option value="">אוטומטי – ${pubAuto(b)}</option>${MR_SIZES.map(z=>`<option ${b.pubSize===z?"selected":""}>${z}</option>`).join("")}</select></label></div>
         ${b.meters==="down"?`
           ${canChooseMType(b)?`<div class="fieldset"><span class="lbl">ריכוז מונים (עד 36 יח"ד)</span>${seg(`mt${i}`,`${p}.mtype`,[{v:"niche",t:"נישה במרתף עליון (ברירת מחדל)"},{v:"room",t:"חדר מונים"}],b.mtype==="room"?"room":"niche")}</div>`:""}
-          ${isRoom(b)?(()=>{const c=mrCalc(b);return `<div class="fieldset"><span class="lbl">העמדת ארונות בחדר המונים</span>${seg(`sd${i}`,`${p}.msides`,[{v:"one",t:`צד אחד (${high(b)?200:180})`},{v:"two",t:"שני צדדים (320)"}],mSides(b))}</div>
-          <div class="fieldset"><span class="lbl">חיבור ציבורי מרתף משותף (חניון) בחדר זה</span>${seg(`bs${i}`,`base.${i}`,[{v:"false",t:"לא"},{v:"true",t:"כן"}],S.parking.baseBld===i)}
-            ${S.parking.baseBld===i?`<div class="grid"><label class="f">גודל החיבור הציבורי של המרתף<select id="b${i}-bsz" data-k="parking.baseSize">${MR_SIZES.map(z=>`<option ${S.parking.baseSize===z?"selected":""}>${z}</option>`).join("")}</select></label></div>`:(S.parking.baseBld>=0&&S.buildings[S.parking.baseBld]?`<div class="muted">החיבור המשותף נמצא כרגע ב${esc(bldLabel(S.buildings[S.parking.baseBld].name||("בניין "+(S.parking.baseBld+1))))}.</div>`:"")}</div>
+          ${isRoom(b)?(()=>{const c=mrCalc(b);return `<div class="fieldset"><span class="lbl">העמדת ארונות בחדר המונים</span>${seg(`sd${i}`,`${p}.msides`,[{v:"one",t:`צד אחד (${high(b)?200:180})`},{v:"two",t:"שני צדדים (320)"}],mSides(b))}
+            ${(()=>{const c1=mrCalc(b,"one"),c2=mrCalc(b,"two");if(!c1||!c2)return "";const ln=(t,x,on)=>`<div id="b${i}-sz-${on}" style="${mSides(b)===on?"font-weight:700":""}">${t}: אורך ${fmt(x.L/100)} מ' × רוחב ${fmt(x.W/100)} מ' (${fmt(Math.round(x.L*x.W/1000)/10)} מ"ר)${mSides(b)===on?" – נבחר":""}</div>`;return `<div class="muted" style="margin-top:6px">גודל החדר שמתקבל בכל העמדה:${ln("צד אחד",c1,"one")}${ln("שני צדדים",c2,"two")}</div>`})()}</div>
+          ${baseField(i)}
           ${c?`<div class="msg ok">גודל החדר לפי אפליקציית תכנון חדר המונים: ${fmt(c.L/100)} × ${fmt(c.W/100)} מ' · ${esc(c.sg.msg)} · ${c.r.n12} ארונות 12${c.r.n6?" + ארון 6":""}</div>`:`<div class="msg info">יש להזין יח"ד כדי לחשב את החדר.</div>`}
           <div class="grid"><label class="f">אורך אחר לחדר (ס"מ)<input type="number" min="0" id="b${i}-rl" data-k="${p}.roomLen" value="${esc(b.roomLen||"")}" placeholder="${c?c.L:""}"></label>
             <label class="f">רוחב אחר לחדר (ס"מ)<input type="number" min="0" id="b${i}-rw" data-k="${p}.roomWid" value="${esc(b.roomWid||"")}" placeholder="${c?c.W:""}"></label></div>
@@ -631,7 +631,8 @@ function renderBuildings(){
           ${help(`גודל החדר מחושב כמו באפליקציית "תיכנון חדר מונים של חברת חשמל בבניני מגורים": פילר ראשי לפי גובה הבניין ומספר הדירות, ארונות 12 ו-6 מונים, חיבור ציבורי לפי גובה הבניין (עד 29 מ' – 3X40 עד 3X100 לפי המעליות: עד 3 דירות בקומה 3X40, 4 ומעלה 3X63, ניתן לשנות; 29–42 מ' – 3X200, מעל 42 מ' – 3X400), מרווחים 15 ס"מ, רזרבה 10 ס"מ, 65 ס"מ מול דלת ארון פתוחה ומילוט 65 ס"מ ליד דלת 90.<br>ברירת המחדל: עד 29 מ' – ארונות בצד אחד; מעל 29 מ' – שני צדדים (320 ס"מ). המונה הציבורי נכנס למקום פנוי בארון הדירות האחרון; אם אין מקום – ארון 6 מונים, ומוני המסחר עד 3X100 נכנסים לאותו ארון. אחרת – ארון נפרד למסחר.<br>מסחר – גודל החיבור מוצע לפי 0.6 אמפר למ"ר משטח המסחר (אפשר לשנות ולהוסיף חיבורים): חיבורים עד 3X100 בארונות מונים, חיבורים גדולים יותר – ארון מדידה ומפסק ראשי לכל חיבור.<br>אפשר להזין אורך ורוחב אחרים לחדר; הם יופיעו במסמך במקום החישוב.`)}`
         :`${(()=>{const A=iecRiserC(b,"95"),B=iecRiserC(b,"240"),c=iecCableType(b),R=c==="240"?B:A;return `<div class="fieldset"><span class="lbl">כבלי חח"י בקומות – כמו באפליקציית חישוב הפיר</span>${seg(`ic${i}`,`${p}.iecCable`,[{v:"95",t:`כבל 95 – ${A.width} ס"מ`},{v:"240",t:`כבל 240 – ${B.width} ס"מ`}],c)}
           <div class="msg ok">רוחב נישת כבלי חח"י: ${R.width} ס"מ – ${R.net} כבלי ${R.c} + ${R.spare} ספר${R.byFloors?` · ${R.floors.length} קומות מגורים, ${fmt(R.floors.reduce((x,y)=>x+y,0))} דירות`:""}${!b.iecCable?" · נבחר אוטומטית הכבל עם הנישה הצרה יותר":""}</div>
-          <div class="muted">ארון מונים קומתי: ${R.big?`ארון 12 מונים בקומות עם 7 עד 12 דירות${R.small?`, ארון 6 מונים בקומות עם עד 6 דירות`:""}`:"ארון 6 מונים (עד 6 דירות בקומה)"}.</div></div>`})()}
+          <div class="muted">ארון מונים קומתי: ${R.big?`ארון 12 מונים בקומות עם 7 עד 12 דירות${R.small?`, ארון 6 מונים בקומות עם עד 6 דירות`:""}`:"ארון 6 מונים (עד 6 דירות בקומה)"}.</div></div>
+          ${baseField(i)}`})()}
           <div class="fieldset"><span class="lbl">רמת גמר</span>${seg(`lux${i}`,`${p}.lux`,[{v:"false",t:"בניין רגיל (עומק ארון 45)"},{v:"true",t:"בניין יוקרה (עומק 60)"}],!!b.lux)}</div>
           <div class="msg info">נישת כבלי חח"י, ארון מונים קומתי וחדר פילרים – לפי יח"ד, קומות ודירות בקומה (ניתן לשנות ב"מידות הפריטים").</div>`}
       </div>
@@ -697,6 +698,9 @@ function refreshOv(){S.buildings.forEach((b,i)=>{const tb=document.querySelector
   const tp=document.querySelector('[data-ovbody="P"]');if(tp)tp.innerHTML=ovRows("P",commonItems(true),S.parking.ov||{})}
 function canChooseMType(b){const u=num(b.units);return b.meters==="down"&&!high(b)&&u!=null&&u>0&&u<=36}
 function isRoom(b){if(b.meters!=="down")return false;if(high(b))return true;const u=num(b.units);if(u==null)return true;if(canChooseMType(b))return b.mtype==="room";return u>=36}
+function baseField(i){const P=S.parking,b=S.buildings[i];return `<div class="fieldset"><span class="lbl">חיבור ציבורי מרתף משותף (חניון) ב${baseRoom(b)} של בניין זה</span>${seg(`bs${i}`,`base.${i}`,[{v:"false",t:"לא"},{v:"true",t:"כן"}],P.baseBld===i)}
+            ${P.baseBld===i?`<div class="grid"><label class="f">גודל החיבור הציבורי של המרתף<select id="b${i}-bsz" data-k="parking.baseSize">${MR_SIZES.map(z=>`<option ${P.baseSize===z?"selected":""}>${z}</option>`).join("")}</select></label></div>`:(P.baseBld>=0&&S.buildings[P.baseBld]?`<div class="muted">החיבור המשותף נמצא כרגע ב${esc(bldLabel(S.buildings[P.baseBld].name||("בניין "+(P.baseBld+1))))}.</div>`:"")}</div>`}
+function baseRoom(b){return !b?"":isRoom(b)?"חדר המונים":b.meters!=="down"?"חדר הפילרים":""}
 function mSides(b){return b.msides||(high(b)?"two":"one")}
 function roomWidth(b){const c=mrCalc(b);return num(b.roomWid)||(c?c.W:(mSides(b)==="two"?320:(high(b)?200:180)))}
 /* ===== חדר מונים – הלוגיקה מאפליקציית המשרד "תיכנון חדר מונים של חברת חשמל בבניני מגורים" (meter-room) ===== */
@@ -768,9 +772,9 @@ function mrBuild(p,oneSide){
   let cn=0;[...best.A.items,...best.B.items].filter(it=>it.comm).forEach(it=>{no++;it.no=no;const n=it.k==="c12"?Math.min(12,it.meters):it.meters;it.apts=n>1?`מסחר ${cn+1}–${cn+n}`:`מסחר ${cn+1}`;cn+=n});
   return best}
 // room for one building: length / width / layout, as the meter-room app calculates it
-function mrCalc(b){
+function mrCalc(b,sd){
   const u=Math.max(0,Math.floor(num(b.units)||0));if(!u)return null;
-  const one=mSides(b)==="one";const sg=mrSuggest(u,b.cat);const pubSz=pubSize(b),pa=mrAmps(pubSz);
+  const one=(sd||mSides(b))==="one";const sg=mrSuggest(u,b.cat);const pubSz=pubSize(b),pa=mrAmps(pubSz);
   const extras=[];let pubSlot=0;if(pa<=100)pubSlot=1;else extras.push({pair:true,gt:pa>315,amps:pa,label:"ציבורי בניין"});
   const bi=S.buildings.indexOf(b);if(bi>=0&&S.parking.baseBld===bi){const ba=mrAmps(S.parking.baseSize||"3X400");if(ba<=100)pubSlot++;else extras.push({pair:true,gt:ba>315,amps:ba,label:S.parking.evSep?"חניון":"מרתף"});
     if(S.parking.evSep){const ea=mrAmps(S.parking.evSize||"3X400");if(ea<=100)pubSlot++;else extras.push({pair:true,gt:ea>315,amps:ea,label:"טעינת רכבים"})}}
@@ -825,18 +829,18 @@ function renderParking(){
     <div id="pk-checks" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
     <div class="fieldset" style="margin-top:10px"><span class="lbl">בניינים מעל המרתף המשותף</span>
       <div class="chips">${S.buildings.map((b,i)=>`<label class="chk"><input type="checkbox" data-over="${i}" ${P.over.includes(i)?"checked":""}>${esc(b.name||("בניין "+(i+1)))}</label>`).join("")}</div></div>
-    ${(()=>{const loc=baseLoc();const rooms=S.buildings.map((b,i)=>[b,i]).filter(([b])=>isRoom(b));
+    ${(()=>{const loc=baseLoc();const rooms=S.buildings.map((b,i)=>[b,i]).filter(([b])=>baseRoom(b));
       return `<div class="fieldset" style="margin-top:10px"><span class="lbl">מיקום החיבור הציבורי של המרתף המשותף</span>
       <div class="grid"><label class="f">מיקום החיבור<select id="pk-baseloc"><option value="" ${loc===""?"selected":""}>טרם נקבע</option>
-        ${rooms.map(([b,i])=>`<option value="b:${i}" ${loc==="b:"+i?"selected":""}>בחדר המונים של ${esc(bldLabel(b.name||String(i+1)))}</option>`).join("")}
+        ${rooms.map(([b,i])=>`<option value="b:${i}" ${loc==="b:"+i?"selected":""}>ב${baseRoom(b)} של ${esc(bldLabel(b.name||String(i+1)))}</option>`).join("")}
         <option value="trafo" ${loc==="trafo"?"selected":""}>צמוד לתחנת חברת החשמל</option>
         <option value="hv" ${loc==="hv"?"selected":""}>חיבור מתח גבוה</option></select></label>
         ${loc&&loc!=="hv"?`<label class="f">${P.evSep?"גודל חיבור החניון":"גודל החיבור"}<select id="pk-bsz" data-k="parking.baseSize">${MR_SIZES.map(z=>`<option ${P.baseSize===z?"selected":""}>${z}</option>`).join("")}</select></label>`:""}
         ${loc&&loc!=="hv"&&P.evSep?`<label class="f">גודל חיבור הטעינה<select id="pk-evsz" data-k="parking.evSize">${MR_SIZES.map(z=>`<option ${(P.evSize||"3X400")===z?"selected":""}>${z}</option>`).join("")}</select></label>`:""}</div>
       ${loc&&loc!=="hv"?`<div class="fieldset" style="margin-top:6px"><span class="lbl">טעינת רכבים</span>${seg("pkev","parking.evSep",[{v:"false",t:"החניון כולל טעינה – חיבור אחד"},{v:"true",t:"חיבור טעינה נפרד מחיבור החניון"}],!!P.evSep)}
-        ${P.evSep?`<div class="muted">לכל חיבור ארון מדידה ומפסק ראשי משלו – ${loc==="trafo"?"צמוד לתחנת חברת החשמל":"בחדר המונים של הבניין שנבחר (2 ארונות מדידה ו-2 מפסקים ראשיים)"}.</div>`:""}</div>`:""}
+        ${P.evSep?`<div class="muted">לכל חיבור ארון מדידה ומפסק ראשי משלו – ${loc==="trafo"?"צמוד לתחנת חברת החשמל":`ב${baseRoom(S.buildings[P.baseBld])||"חדר המונים"} של הבניין שנבחר (2 ארונות מדידה ו-2 מפסקים ראשיים)`}.</div>`:""}</div>`:""}
       ${loc==="hv"?`<label class="f" style="margin-top:6px">הנחיות חיבור מתח גבוה בחניון (שורה לכל הנחיה – יופיעו בסוף פרק המרתף)<textarea id="pk-hv" data-k="parking.hvText" rows="5" style="font:inherit;font-size:15px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;color:#1e2226;resize:vertical" placeholder="למשל: חדר מתח גבוה צמוד לתחנת השנאים...">${esc(P.hvText||"")}</textarea></label>`:""}
-      ${rooms.length?"":`<div class="muted">אין כרגע בניין עם חדר מונים – אפשר לבחור צמוד לתחנה או מתח גבוה.</div>`}</div>`})()}`;
+      ${rooms.length?"":`<div class="muted">אין כרגע בניין עם חדר מונים או חדר פילרים – אפשר לבחור צמוד לתחנה או מתח גבוה.</div>`}</div>`})()}`;
   }
   html+=`<div class="fieldset" style="margin-top:12px"><span class="lbl">חניות בפיתוח</span>${seg("pdev","parking.dev",[{v:"false",t:"אין"},{v:"true",t:"יש"}],P.dev)}
     ${P.dev?`<div class="grid"><label class="f">מספר חניות בפיתוח<input type="number" min="0" id="pk-dev" data-k="parking.devCount" value="${esc(P.devCount)}"></label></div>`:""}
@@ -851,7 +855,7 @@ function updateParkingChecks(){
   const tA=num(P.area),sA=P.perFloor.reduce((s,f)=>s+(num(f.area)||0),0),anyA=P.perFloor.some(f=>num(f.area)!=null);
   if(tA!=null&&!anyA)out.push(`<div class="msg info">הצעה לסה"כ חניות: ${Math.floor(tA/45)} (1 ל-45 מ"ר)</div>`);
   const tS=num(P.total),sS=P.perFloor.reduce((s,f)=>s+(num(f.spaces)||0),0),anyS=P.perFloor.some(f=>num(f.spaces)!=null);
-  {const bb=S.buildings[P.baseBld];if(bb&&isRoom(bb))out.push(`<div class="msg ok">${P.evSep?`חיבור חניון (${esc(P.baseSize||"3X400")}) וחיבור טעינה (${esc(P.evSize||"3X400")}) נפרדים`:`חיבור ציבורי מרתף משותף (${esc(P.baseSize||"3X400")})`} – בחדר המונים של ${esc(bldLabel(bb.name||("בניין "+(P.baseBld+1))))}</div>`);
+  {const bb=S.buildings[P.baseBld];if(baseRoom(bb))out.push(`<div class="msg ok">${P.evSep?`חיבור חניון (${esc(P.baseSize||"3X400")}) וחיבור טעינה (${esc(P.evSize||"3X400")}) נפרדים`:`חיבור ציבורי מרתף משותף (${esc(P.baseSize||"3X400")})`} – ב${baseRoom(bb)} של ${esc(bldLabel(bb.name||("בניין "+(P.baseBld+1))))}</div>`);
    else if(P.baseLoc==="trafo")out.push(`<div class="msg ok">חיבור ציבורי מרתף משותף (${esc(P.baseSize||"3X400")}) – צמוד לתחנת חברת החשמל</div>`);
    else if(P.baseLoc==="hv")out.push(`<div class="msg ok">חיבור ציבורי מרתף משותף – חיבור מתח גבוה. ההנחיות שתזינו יופיעו בסוף פרק המרתף.</div>`);
    else out.push(`<div class="msg warn">לא נקבע מיקום החיבור הציבורי של המרתף המשותף – בוחרים בשדה "מיקום החיבור" למטה.</div>`)}
@@ -1009,7 +1013,7 @@ function buildingItems(b,i,raw){
     else{{const nc=nicheCabs(b);const cab=[nc.n12?(nc.n12>1?`${nc.n12} ארונות 12 מונים`:"ארון 12 מונים"):"",nc.n6?(nc.n6>1?`${nc.n6} ארונות 6 מונים`:"ארון 6 מונים"):""].filter(Boolean).join(" ו");
       push(U,{key:"mniche",name:`נישת מוני חח"י ל-${fmt(nc.meters)} מונים`,w:nc.w,bk:nc.bk,d:50,h:240,note:`${nc.bk?"נישה נפרדת לכל ארון עם קיר הפרדה 10 ס\"מ ביניהן":`הנישה ל${/^\d/.test(cab)?"-":""}${cab}`} (כולל המונה הציבורי של הבניין${comSmall(b)?` והמונים ${smLabel(b)}`:""}). באזור לובי הבניין, 1.4 מ' פנוי מול הנישה, קרוב לפיר הכבלים מהדירות.`})}
       push(U,{key:"mainp",name:"לוח חשמל ראשי בניין",w:100,d:50})}
-  }else push(U,{key:"proom",name:"חדר פילרים של חח\"י",room:true,w:320,l:u>100?550:450,note:"רצפה כפולה 80 ס\"מ, מתחת לפיר חח\"י. דלת אש 30/90 נפתחת החוצה עם מנעול כפול חח\"י + דיירים."});
+  }else push(U,{key:"proom",name:"חדר פילרים של חח\"י",room:true,w:320,l:u>100?550:450,note:(S.parking.has&&S.parking.baseBld===i?(S.parking.evSep?`החדר כולל גם ארון מדידה ומפסק ראשי לחיבור החניון ${S.parking.baseSize||"3X400"} וארון מדידה ומפסק ראשי לחיבור טעינת הרכבים ${S.parking.evSize||"3X400"}. `:`החדר כולל גם ארון מדידה ומפסק ראשי לחיבור הציבורי המשותף של המרתף ${S.parking.baseSize||"3X400"}. `):"")+"רצפה כפולה 80 ס\"מ, מתחת לפיר חח\"י. דלת אש 30/90 נפתחת החוצה עם מנעול כפול חח\"י + דיירים."});
   push(U,{key:"bzq",name:"נישה לארון בזק ראשי",w:u<=60?100:120,d:40});
   push(U,{key:"hot",name:"נישה לארון הוט",w:60,d:40});
   push(U,{key:"fib",name:"נישה לארון סיבים אופטיים",w:120,d:40});
@@ -1104,7 +1108,7 @@ function buildDoc(){
     if(Pk.has){push("h3",{text:`${n}.${s}. חניון`});s++;
       push("table",{head:["קומה","שטח (מ\"ר)","חניות"],rows:[...Pk.perFloor.map((f,k)=>[`מינוס ${k+1}`,f.area?fmt(num(f.area)):"—",f.spaces?fmt(num(f.spaces)):"—"]),["סה\"כ",pkA?fmt(pkA):"—",tot!=null?fmt(tot):"—"]],num:true});
       const over=Pk.over.filter(k=>S.buildings[k]).map(k=>fl(S.buildings[k],k));if(over.length)push("p",{text:`בניינים מעל המרתף המשותף: ${over.join(", ")}.`});
-      {const bb=S.buildings[Pk.baseBld];if(bb&&isRoom(bb))push("key",{text:Pk.evSep?`חיבור החניון (${Pk.baseSize||"3X400"}) וחיבור טעינת הרכבים (${Pk.evSize||"3X400"}) – נפרדים, בחדר המונים של ${fl(bb,Pk.baseBld)}: לכל חיבור ארון מדידה ומפסק ראשי משלו.`:`החיבור הציבורי המשותף של המרתף (${Pk.baseSize||"3X400"}) – בחדר המונים של ${fl(bb,Pk.baseBld)}: ארון מדידה ומפסק ראשי.`});
+      {const bb=S.buildings[Pk.baseBld];if(baseRoom(bb))push("key",{text:Pk.evSep?`חיבור החניון (${Pk.baseSize||"3X400"}) וחיבור טעינת הרכבים (${Pk.evSize||"3X400"}) – נפרדים, ב${baseRoom(bb)} של ${fl(bb,Pk.baseBld)}: לכל חיבור ארון מדידה ומפסק ראשי משלו.`:`החיבור הציבורי המשותף של המרתף (${Pk.baseSize||"3X400"}) – ב${baseRoom(bb)} של ${fl(bb,Pk.baseBld)}: ארון מדידה ומפסק ראשי.`});
        else if(Pk.baseLoc==="trafo")push("key",{text:Pk.evSep?`חיבור החניון (${Pk.baseSize||"3X400"}) וחיבור טעינת הרכבים (${Pk.evSize||"3X400"}) – נפרדים, צמוד לתחנת השנאים של חברת החשמל: לכל חיבור ארון מדידה ומפסק ראשי משלו.`:`החיבור הציבורי המשותף של המרתף (${Pk.baseSize||"3X400"}) – צמוד לתחנת השנאים של חברת החשמל: ארון מדידה ומפסק ראשי.`});
        else if(Pk.baseLoc==="hv")push("key",{text:"החיבור הציבורי המשותף של המרתף – חיבור מתח גבוה. ראו הנחיות חיבור מתח גבוה בחניון בסוף פרק זה."})}
 }
