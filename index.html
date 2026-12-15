@@ -248,7 +248,7 @@ table.cmp td:first-child{width:28px}
     <img class="logo" src="assets/tiktin-logo.png" alt="טיקטין תכנון חשמל">
     <div class="ttl"><h1>הכנה אוטומטית של הנחיות חשמל לפרויקט מגורים ועירוב שימושים</h1><p>הנחיות ראשוניות לאדריכל · טופס לכל מגרש</p></div>
     <span class="zoombox" role="group" aria-label="גודל הטופס"><span class="zlbl">גודל טופס</span><button type="button" class="btn" id="z-out" title="הקטנת הטופס">−</button><span class="zv-wrap"><input type="number" id="z-val" min="50" max="300" step="5" inputmode="numeric" title="גודל הטופס באחוזים – אפשר להקליד ערך. שדה ריק = גודל אוטומטי" aria-label="גודל הטופס באחוזים"><span>%</span></span><button type="button" class="btn" id="z-in" title="הגדלת הטופס">+</button><button type="button" class="btn" id="z-save" title="שמירת הגודל הנוכחי – יישאר בפעם הבאה שתפתח את הטופס במחשב ובדפדפן הזה">שמירת גודל</button></span>
-    <span class="ver">גרסה V29 · 2.12.2026</span>
+    <span class="ver">גרסה V30 · 15.12.2026</span>
   </header>
   <div class="toolbar">
     <div class="tgrp">
@@ -287,6 +287,7 @@ table.cmp td:first-child{width:28px}
       </details>
     </div>
     <div class="tgrp">
+      <button type="button" class="btn primary" id="go-trafo" title="פתיחת אפליקציה 1.3 – קביעת כמות שנאים, עם הבניינים והחיבורים מהטופס הזה">מעבר לכמות שנאים (1.3) ←</button>
       <button type="button" class="btn" id="x-xlsx">ייצוא Excel</button>
       <button type="button" class="btn" id="x-docx">ייצוא Word</button>
       <button type="button" class="btn" id="x-pdf">ייצוא PDF</button>
@@ -481,7 +482,24 @@ function defaults(){return {project:{name:"",iso:"",dev:"",arch:"",city:"",distr
 let S=defaults();
 try{const raw=localStorage.getItem(LS);if(raw){const o=JSON.parse(raw);if(o&&o.project&&Array.isArray(o.buildings))S=Object.assign(defaults(),o)}}catch(e){}
 S.buildings.forEach(b=>{b.ov=b.ov||{};["struct","floors","perFloor","offArea","pubArea","pubType"].forEach(k=>{if(b[k]==null)b[k]=""})});S.parking.ov=S.parking.ov||{};
-if(TK_HANDOFF&&TK_HANDOFF.state){ const h=TK_HANDOFF.state; S=defaults(); Object.assign(S.project,h.project||{}); if(Array.isArray(h.buildings)&&h.buildings.length) S.buildings=h.buildings.map((b,i)=>Object.assign(newBuilding(i),b)); Object.assign(S.parking,h.parking||{}); if(S.parking.has) S.parking.over=S.buildings.map((b,i)=>i); const d=DISTRICT_OF[(S.project.city||'').trim()]; if(d) S.project.district=d; try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
+// מעבר חוזר מאפליקציה 2.1 או 1.3 לאותו פרויקט: מתעדכן רק מה שהגיע משם, וכל מה שהושלם כאן נשאר (בניינים מזוהים לפי שם)
+if(TK_HANDOFF&&TK_HANDOFF.state){ const h=TK_HANDOFF.state; h.notes=h.notes||[];
+  (h.buildings||[]).forEach(b=>{ if(TK_HANDOFF.merge||b.cat) return; const f=parseInt(b.floors)||0; if(f){ b.cat=f<=9||(f===10&&!b.com)?"low":f<14||(f===14&&!b.com)?"mid":"high"; h.notes.push(`בניין ${b.name}: קטגוריית הגובה נקבעה לפי ${f} קומות – יש לאשר מול החתכים.`)} }); }
+if(TK_HANDOFF&&TK_HANDOFF.state&&TK_HANDOFF.merge){ const h=TK_HANDOFF.state,old=S.buildings,pk=S.parking,n0=x=>String(x||"").trim().replace(/^(בניין|בנין)\s+/,"").trim(),same=(a,b)=>n0(a)===n0(b);
+  const over=(pk.over||[]).map(k=>old[k]).filter(Boolean),base=pk.baseBld>=0?old[pk.baseBld]:null,had=pk.has,from=new Map(); Object.assign(S.project,h.project||{});
+  S.buildings=h.buildings.map((b,i)=>{const o=old.find(x=>same(x.name,b.name)&&![...from.values()].includes(x));const r=Object.assign(newBuilding(i),o||{},b.genReq?{kva:"",genFrom:""}:{},b);if(o)r.name=o.name;from.set(r,o);return r});
+  old.forEach(x=>{if([...from.values()].includes(x)||!(x.units||x.floors||x.kva))return;S.buildings.push(x);from.set(x,x);h.notes.push(`בניין ${x.name}: קיים כאן ולא הגיע מהאפליקציה הקודמת – נשאר. אם הוסר, יש למחוק אותו.`)});
+  S.buildings.forEach(b=>{if(b.genFrom){const g=S.buildings.find(x=>same(x.name,b.genFrom));if(g)b.genFrom=g.name}});
+  const hp=Object.assign({},h.parking); if(hp.perFloor) hp.perFloor=hp.perFloor.map((f,i)=>{const o=(pk.perFloor||[])[i]||{};return {area:f.area||o.area||"",spaces:f.spaces||o.spaces||""}});
+  Object.assign(pk,hp); const at=o=>S.buildings.findIndex(b=>from.get(b)===o);
+  pk.over=S.buildings.map((b,i)=>i).filter(i=>!had||!from.get(S.buildings[i])||over.includes(from.get(S.buildings[i])));
+  pk.baseBld=!base||hp.baseLoc==="hv"?-1:at(base); if(hp.baseSize&&!hp.baseLoc&&pk.baseLoc==="hv") pk.baseLoc="";
+  if(h.trafo) Object.assign(S.trafo,h.trafo);
+  try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
+else if(TK_HANDOFF&&TK_HANDOFF.state){ const h=TK_HANDOFF.state; S=defaults(); Object.assign(S.project,h.project||{}); if(Array.isArray(h.buildings)&&h.buildings.length) S.buildings=h.buildings.map((b,i)=>Object.assign(newBuilding(i),b)); Object.assign(S.parking,h.parking||{}); if(h.trafo) Object.assign(S.trafo,h.trafo); if(S.parking.has) S.parking.over=S.buildings.map((b,i)=>i); const d=DISTRICT_OF[(S.project.city||'').trim()]; if(d) S.project.district=d; try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
+if(TK_HANDOFF&&TK_HANDOFF.state&&TK_HANDOFF.state.parking&&TK_HANDOFF.state.parking.baseAt){const a=S.parking.baseAt,n0=x=>String(x||"").trim().replace(/^(בניין|בנין)\s+/,"").trim();delete S.parking.baseAt;
+  if(a==="trafo"){S.parking.baseBld=-1;S.parking.baseLoc="trafo"}else{const k=S.buildings.findIndex(b=>n0(b.name)===n0(a));if(k>=0){S.parking.baseBld=k;S.parking.baseLoc=""}}
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 
 /* ================= helpers ================= */
@@ -604,7 +622,7 @@ function renderBuildings(){
 
   if(ACT_B>=S.buildings.length||ACT_B<0)ACT_B=0;
   const cards=S.buildings.map((b,i)=>{
-    const p=`buildings.${i}`;const g=pickGen(b.kva);const needGen=high(b)||b.genReq;
+    const p=`buildings.${i}`;const g=pickGen(b.kva);const needGen=hasGen(b);
     const genMsg=needGen?genMsgHtml(b):"";
     const units=num(b.units);
     let meterMsg="";
@@ -667,6 +685,8 @@ function renderBuildings(){
       </div>
       <div class="sub"><h4>גנרטור</h4>
         ${high(b)?`<div class="muted">בניין מעל 29 מ' – גנרטור נדרש תמיד</div>`:seg(`gr${i}`,`${p}.genReq`,[{v:"false",t:"לא נדרש"},{v:"true",t:"נדרש"}],b.genReq)}
+        ${(()=>{if(!needsGen(b)||genShare(b).length)return "";const c=S.buildings.filter(o=>o!==b&&needsGen(o)&&!o.genFrom&&o.name);if(!c.length)return "";const h=genHost(b);return `<div class="grid"><label class="f">מקור הגנרטור<select id="b${i}-gf" data-k="${p}.genFrom"><option value="">גנרטור בבניין הזה</option>${c.map(o=>`<option value="${esc(o.name)}" ${h===o?"selected":""}>משותף – מוזן מהגנרטור של ${esc(bldLabel(o.name))}</option>`).join("")}</select></label></div>`})()}
+        ${genShare(b).length?`<div class="msg info">גנרטור משותף – מזין גם את ${genShare(b).map(o=>esc(bldLabel(o.name))).join(", ")}</div>`:""}
         ${needGen?`<div class="grid">
             <label class="f">גודל גנרטור נדרש (KVA)<input type="number" min="0" id="b${i}-kva" data-k="${p}.kva" value="${esc(b.kva)}"></label>
           </div>
@@ -944,7 +964,11 @@ function renderAll(){renderBuildings();renderParking();renderTrafo();renderProce
 
 /* ================= sizing engine (defaults derived from office letters) ================= */
 const r5=x=>Math.ceil(x/5)*5, r10=x=>Math.ceil(x/10)*10;
-function hasGen(b){return high(b)||b.genReq}
+function needsGen(b){return high(b)||b.genReq}
+// גנרטור משותף: הבניין מוזן מהגנרטור של בניין אחר (לפי שם הבניין) – ואז אין לו חדר, פיר אגזוז או גודל משלו
+function genHost(b){const n=String(b.genFrom||"");if(!n||!needsGen(b))return null;const x=S.buildings.find(o=>o!==b&&o.name===n);return x&&needsGen(x)&&!x.genFrom?x:null}
+function genShare(b){return S.buildings.filter(o=>o!==b&&genHost(o)===b)}
+function hasGen(b){return needsGen(b)&&!genHost(b)}
 function inBasement(i){return S.parking.has&&S.parking.over.includes(i)}
 function mrLen(u,com){let L=u<=42?450:u<=53?500:u<=72?600:u<=92?700:u<=120?900:u<=185?1100:r10(u*6);return L+(com?120:0)}
 // item: {key,name,w,d,h,room,l,count,note,text}
@@ -1092,7 +1116,7 @@ function buildDoc(){
     ...(floorB.length?[`מוני חח"י בקומות: ${floorB.join(", ")}.`]:[]),
     "לכל בניין מונה לכל דירה ומונה ציבורי לשירותי בית."+(S.buildings.some(b=>b.com)?" מונה נפרד למסחר.":"")+(S.buildings.some(b=>num(b.offArea))?" מונה נפרד לתעסוקה.":"")+(S.buildings.some(hasPub)?" מונה נפרד למבנה הציבור.":"")+(Pk.has?" מונה לחניון כולל טעינת רכבים.":""),
     tRows.length?`תחנת שנאים של חח"י: ${tRows.length>1?`${tN} שנאים ב-${tRows.length} חדרי שנאים (${tRows.map((t,k)=>`חדר ${k+1} – ${t.name}`).join("; ")})`:tRows[0].name} – ראה פרק חדרי שנאים.`:"תחנת שנאים: יש לקבל תיק מידע מהעירייה / מחח\"י כדי לדעת אם יידרש חדר שנאים או פילר רשת בחזית המגרש.",
-    ...S.buildings.map((b,i)=>{if(!hasGen(b))return null;const g=pickGen(b.kva);const loc=b.genLoc==="roof"?"על הגג בחופה":b.genLoc==="ground"?"בחדר בקומת הקרקע":"בחדר במרתף";return `גנרטור ל${fl(b,i)} ${loc}${g&&g.g?` – גנרטור מוצע ${fmt(g.g.kva)} KVA`:""}. הגודל הסופי ייקבע לאחר קבלת עומסי היועצים.`}).filter(Boolean)]});
+    ...S.buildings.map((b,i)=>{const gh=genHost(b);if(gh)return `${fl(b,i)} – מוזן מהגנרטור המשותף של ${fl(gh,S.buildings.indexOf(gh))}.`;if(!hasGen(b))return null;const g=pickGen(b.kva);const loc=b.genLoc==="roof"?"על הגג בחופה":b.genLoc==="ground"?"בחדר בקומת הקרקע":"בחדר במרתף";return `גנרטור ל${fl(b,i)} ${loc}${g&&g.g?` – גנרטור מוצע ${fmt(g.g.kva)} KVA`:""}. הגודל הסופי ייקבע לאחר קבלת עומסי היועצים.`}).filter(Boolean)]});
   // buildings (grouped by structure when defined)
   const bTitle=(b,i)=>`הנחיות ל${fl(b,i)}${b.units?` – ${fmt(num(b.units))} יח"ד`:""}, ${b.meters==="down"?"מונים במרתף":"מונים בקומות"}`;
   const bBody=(b,i,sec,hL)=>{const it=buildingItems(b,i);push("p",{text:catLong(b.cat)+"."});
@@ -1157,7 +1181,7 @@ function buildDoc(){
   if(genB.length){
     push("h2",{text:`${n}. הנחיות לחדרי גנרטור`});let s=1;
     genB.forEach(([b,i])=>{push("h3",{text:`${n}.${s}. גנרטור ל${fl(b,i)}`});s++;
-      const g=pickGen(b.kva);
+      const g=pickGen(b.kva);const sh=genShare(b);if(sh.length)push("p",{text:`גנרטור משותף – מזין גם את ${sh.map(o=>fl(o,S.buildings.indexOf(o))).join(", ")}.`});
       if(!g||!g.g){push("p",{text:"נדרש גנרטור. גודל הגנרטור יועבר לאחר קבלת עומסי היועצים."});return}
       const G=g.g;
       if(b.genLoc==="roof"){const c=G.canopy65;const d=dims(c?.dimensions);
@@ -1407,6 +1431,7 @@ document.addEventListener("input",e=>{const el=e.target;
   if(el.dataset?.ov){const [id,key,f]=el.dataset.ov.split("|");const tgt=id==="P"?S.parking:S.buildings[+id];tgt.ov=tgt.ov||{};const o=tgt.ov[key]||(tgt.ov[key]={});if(el.value==="")delete o[f];else o[f]=el.value;if(!Object.keys(o).length)delete tgt.ov[key];save();renderDoc();return}
   const k=el.dataset?.k;if(!k)return;
   if(el.type==="radio"||el.tagName==="SELECT")return; // handled on change
+  if(/^buildings\.\d+\.name$/.test(k)){const o=getPath(k);if(o)S.buildings.forEach(b=>{if(b.genFrom===o)b.genFrom=el.value})}
   setPath(k,coerce(el));
   if(k==="project.city"){const d=DISTRICT_OF[(el.value||"").trim()];if(d){S.project.district=d;$("#p-district").value=d;renderTrafo();renderProcess()}}
   if(/^buildings\.\d+\.name$/.test(k))renderParkingChips();
@@ -1823,7 +1848,24 @@ document.addEventListener("focusin",e=>{const el=e.target;if(!el.matches||!el.ma
   zi.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();zi.dispatchEvent(new Event("change"))}});
   zs.onclick=()=>{saved=z;try{z?localStorage.setItem(K,z):localStorage.removeItem(K)}catch(e){}apply();toast(z?`הגודל ${Math.round(z*100)}% נשמר – יישאר בפעם הבאה שתפתח את הטופס`:"נשמר: גודל אוטומטי לפי המסך")};
   addEventListener("resize",()=>{if(!z)apply()});apply()})();
+/* ---- מעבר לאפליקציה 1.3 – קביעת כמות שנאים ---- */
+function trafoState(){const lc=x=>String(x||"").toLowerCase(),P=S.parking,notes=[];
+  const buildings=S.buildings.map((b,i)=>{const u=Math.floor(num(b.units)||0),f=Math.floor(num(b.floors)||0);let list=[];const F=f?iecFloors(b):null;if(F&&F.byFloors)list=F.list.slice();else if(u&&f){const q=Math.floor(u/f),r=u%f;list=Array.from({length:f},(_,k)=>q+(k<r?1:0)).filter(n=>n>0)}if(!list.some(n=>n>0))list=[];
+    const coms=b.com?comRows(b).filter(c=>num(c.n)>0).map(c=>({conn:lc(c.sz),count:num(c.n)})):[];const pc=pubConn(b);if(pc)coms.push({conn:lc(pc.sz),count:1,src:"pub"});
+    if(num(b.offArea))notes.push(`${bldLabel(b.name||String(i+1))}: יש שטח תעסוקה – אם נדרש לו חיבור נפרד, יש להוסיף אותו במסחר / משרדים.`);
+    return {name:b.name||String(i+1),floors:f||"",units:u||"",list,pub:lc(pubSize(b)),coms}});
+  const hv=P.baseLoc==="hv"&&P.baseBld<0;
+  if(P.has&&!hv&&baseLoc()==="")notes.push(`גודל חיבור החניון מולא ${P.baseSize||"3X400"} – יש לאשר.`);
+  return {project:S.project.name||"",buildings,park:{has:!!P.has,hv,at:P.baseBld>=0&&S.buildings[P.baseBld]?(S.buildings[P.baseBld].name||String(P.baseBld+1)):P.baseLoc==="trafo"?"trafo":"",base:lc(P.baseSize||"3X400"),ev:P.evSep?lc(P.evSize||"3X400"):""},notes}}
+$("#go-trafo").addEventListener("click",async()=>{let old=null;try{old=JSON.parse(localStorage.getItem("tiktin_iec_tx")||"null")}catch(e){}
+  const nm=String(S.project.name||"").trim(),on=String(old&&old.project||"").trim(),same=!!(old&&nm&&on===nm);
+  if(old&&!same&&on&&!await askConfirm(`באפליקציה 1.3 פתוח טופס אחר: ${on}. המעבר יחליף אותו. אם הוא לא נשמר שם – כדאי לשמור קודם. להחליף ולעבור?`,"מעבר לכמות שנאים (1.3)","להחליף ולעבור"))return;
+  try{localStorage.setItem("tiktin_handoff",JSON.stringify({to:"iec-transformers",ts:Date.now(),merge:same,fromTitle:"הנחיות חשמל",returnUrl:location.href.split("?")[0].split("#")[0],state:trafoState()}))}catch(e){toast("הדפדפן חסם את העברת הנתונים");return}
+  location.href="../iec-transformers/?handoff=1"});
 fillProject();renderAll();decorateInputs();
+if(TK_HANDOFF&&TK_HANDOFF.state&&Array.isArray(TK_HANDOFF.state.notes)){const N=TK_HANDOFF.state.notes,d=document.createElement("div");d.id="ho-note";d.className="msg info";d.style.cssText="margin:10px 0;display:block";
+  d.innerHTML=`<b>הנתונים מולאו מאפליקציה ${esc(TK_HANDOFF.fromNo||"2.1")} – ${esc(TK_HANDOFF.fromTitle)}${TK_HANDOFF.merge?" (מה שכבר הושלם כאן נשמר)":""}.</b> ${TK_HANDOFF.fromNo==="1.3"?"נשאר להשלים: גנרטורים, שטחי מסחר וחניון ופרטי הפרויקט.":'נשאר להשלים: יח"ד, דירות בקומה, מסחר ופרטי הפרויקט.'}${N.length?`<ul style="margin:6px 0 0;padding-inline-start:20px">${N.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}<button type="button" class="btn" style="padding:3px 10px;font-size:13px;margin-top:6px">סגירה</button>`;
+  d.querySelector("button").onclick=()=>d.remove();document.querySelector("header.top").after(d)}
 fetch("gen-data.json").then(r=>r.json()).then(d=>{GEN=d.sort((a,b)=>a.kva-b.kva);renderBuildings();renderDoc()}).catch(()=>{status("נתוני הגנרטורים לא נטענו.")});
 </script>
 
