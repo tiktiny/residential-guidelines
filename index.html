@@ -250,7 +250,7 @@ table.cmp td:first-child{width:28px}
     <img class="logo" src="assets/tiktin-logo.png" alt="טיקטין תכנון חשמל">
     <div class="ttl"><h1>הכנה אוטומטית של הנחיות חשמל לפרויקט מגורים ועירוב שימושים</h1><p>הנחיות ראשוניות לאדריכל · טופס לכל מגרש</p></div>
     <span class="zoombox" role="group" aria-label="גודל הטופס"><span class="zlbl">גודל טופס</span><button type="button" class="btn" id="z-out" title="הקטנת הטופס">−</button><span class="zv-wrap"><input type="number" id="z-val" min="50" max="300" step="5" inputmode="numeric" title="גודל הטופס באחוזים – אפשר להקליד ערך. שדה ריק = גודל אוטומטי" aria-label="גודל הטופס באחוזים"><span>%</span></span><button type="button" class="btn" id="z-in" title="הגדלת הטופס">+</button><button type="button" class="btn" id="z-save" title="שמירת הגודל הנוכחי – יישאר בפעם הבאה שתפתח את הטופס במחשב ובדפדפן הזה">שמירת גודל</button></span>
-    <span class="ver">גרסה V31 · 16.12.2026</span>
+    <span class="ver">גרסה V32 · 16.12.2026</span>
   </header>
   <div class="toolbar">
     <div class="tgrp">
@@ -289,6 +289,7 @@ table.cmp td:first-child{width:28px}
       </details>
     </div>
     <div class="tgrp">
+      <button type="button" class="btn primary" id="go-orders" title="פתיחת אפליקציה 1.4 – פתיחת הזמנות חברת חשמל, עם הבניינים והחיבורים מהטופס הזה">מעבר לפתיחת הזמנות (1.4) ←</button>
       <button type="button" class="btn primary" id="go-trafo" title="פתיחת אפליקציה 1.3 – קביעת כמות שנאים, עם הבניינים והחיבורים מהטופס הזה">מעבר לכמות שנאים (1.3) ←</button>
       <button type="button" class="btn" id="x-xlsx">ייצוא Excel</button>
       <button type="button" class="btn" id="x-docx">ייצוא Word</button>
@@ -1864,9 +1865,16 @@ $("#go-trafo").addEventListener("click",async()=>{let old=null;try{old=JSON.pars
   if(old&&!same&&on&&!await askConfirm(`באפליקציה 1.3 פתוח טופס אחר: ${on}. המעבר יחליף אותו. אם הוא לא נשמר שם – כדאי לשמור קודם. להחליף ולעבור?`,"מעבר לכמות שנאים (1.3)","להחליף ולעבור"))return;
   try{localStorage.setItem("tiktin_handoff",JSON.stringify({to:"iec-transformers",ts:Date.now(),merge:same,fromTitle:"הנחיות חשמל",returnUrl:location.href.split("?")[0].split("#")[0],state:trafoState()}))}catch(e){toast("הדפדפן חסם את העברת הנתונים");return}
   location.href="../iec-transformers/?handoff=1"});
+/* ---- מעבר לאפליקציה 1.4 – פתיחת הזמנות ---- */
+$("#go-orders").addEventListener("click",async()=>{let old=null;try{old=JSON.parse(localStorage.getItem("tiktin_iec_orders")||"null")}catch(e){}
+  const nm=String(S.project.name||"").trim(),on=String(old&&old.project&&old.project.name||"").trim(),has=old&&(on||(old.list||[]).some(b=>b.floors||b.pub)),same=!!(has&&nm&&on===nm);
+  if(has&&!same&&!await askConfirm(`באפליקציה 1.4 פתוח טופס אחר: ${on||"ללא שם"}. המעבר יחליף אותו. אם הוא לא נשמר שם – כדאי לשמור קודם. להחליף ולעבור?`,"מעבר לפתיחת הזמנות (1.4)","להחליף ולעבור"))return;
+  const st=trafoState(),P=S.project;st.project={name:P.name||"",num:P.iso||"",client:P.dev||"",city:P.city||""};st.buildings.forEach((b,i)=>b.cat=S.buildings[i].cat);
+  try{localStorage.setItem("tiktin_handoff",JSON.stringify({to:"iec-orders",ts:Date.now(),merge:same,fromTitle:"הנחיות חשמל",fromNo:"2.2",returnUrl:location.href.split("?")[0].split("#")[0],state:st}))}catch(e){toast("הדפדפן חסם את העברת הנתונים");return}
+  location.href="../iec-orders/?handoff=1"});
 fillProject();renderAll();decorateInputs();
 if(TK_HANDOFF&&TK_HANDOFF.state&&Array.isArray(TK_HANDOFF.state.notes)){const N=TK_HANDOFF.state.notes,d=document.createElement("div");d.id="ho-note";d.className="msg info";d.style.cssText="margin:10px 0;display:block";
-  d.innerHTML=`<b>הנתונים מולאו מאפליקציה ${esc(TK_HANDOFF.fromNo||"2.1")} – ${esc(TK_HANDOFF.fromTitle)}${TK_HANDOFF.merge?" (מה שכבר הושלם כאן נשמר)":""}.</b> ${TK_HANDOFF.fromNo==="1.3"?"נשאר להשלים: גנרטורים, שטחי מסחר וחניון ופרטי הפרויקט.":'נשאר להשלים: יח"ד, דירות בקומה, מסחר ופרטי הפרויקט.'}${N.length?`<ul style="margin:6px 0 0;padding-inline-start:20px">${N.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}<button type="button" class="btn" style="padding:3px 10px;font-size:13px;margin-top:6px">סגירה</button>`;
+  d.innerHTML=`<b>הנתונים מולאו מאפליקציה ${esc(TK_HANDOFF.fromNo||"2.1")} – ${esc(TK_HANDOFF.fromTitle)}${TK_HANDOFF.merge?" (מה שכבר הושלם כאן נשמר)":""}.</b> ${TK_HANDOFF.fromNo==="1.3"?"נשאר להשלים: גנרטורים, שטחי מסחר וחניון ופרטי הפרויקט.":TK_HANDOFF.fromNo==="1.4"?"נשאר להשלים: גנרטורים ושטחי מסחר וחניון.":'נשאר להשלים: יח"ד, דירות בקומה, מסחר ופרטי הפרויקט.'}${N.length?`<ul style="margin:6px 0 0;padding-inline-start:20px">${N.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}<button type="button" class="btn" style="padding:3px 10px;font-size:13px;margin-top:6px">סגירה</button>`;
   d.querySelector("button").onclick=()=>d.remove();document.querySelector("header.top").after(d)}
 fetch("gen-data.json").then(r=>r.json()).then(d=>{GEN=d.sort((a,b)=>a.kva-b.kva);renderBuildings();renderDoc()}).catch(()=>{status("נתוני הגנרטורים לא נטענו.")});
 </script>
